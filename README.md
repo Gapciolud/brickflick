@@ -1,0 +1,44 @@
+# Brickflick 🧱🎬
+
+**A free, open-source stop-motion studio for your phone — made for brick-built movies.**
+No install, no account, no ads. Open it in your phone's browser, add it to your Home Screen, and start animating.
+
+## Features
+
+| | |
+|---|---|
+| **Live camera + onion skin** | See the last two frames as a ghost over the live view, with adjustable strength. |
+| **Anti-flicker lock** | Locks exposure, focus and white balance (on cameras that support it). |
+| **Self-timer** | 2 s / 5 s countdown so your tap never shakes the shot. |
+| **Rule-of-thirds grid** | Frame your scenes like a cinematographer. |
+| **Timeline editing** | Select any frame: hold it longer (×2, ×3…), duplicate, move, delete, or shoot new frames after it. |
+| **Unlimited undo** | Every edit can be undone (Ctrl/⌘+Z on a keyboard). |
+| **Title cards** | Brick-studded title and credit cards in four colours. |
+| **Soundtrack** | Add any audio file — it plays in preview and is mixed into the export. |
+| **HD export** | 1280×720 MP4 (Safari) or WebM (Chrome/Android), then save or share straight to your gallery. |
+| **Remote shutter** | Space / Enter / volume-up keys trigger the shutter — works with most Bluetooth selfie remotes. |
+| **Offline + private** | Installable PWA. Every frame stays on your device (IndexedDB). |
+| **Any frame rate** | 5, 8, 10, 12, 15 or 24 fps. |
+
+## Use it
+
+1. **Try it now: https://gapciolud.github.io/brickflick/** — or host your own copy over **HTTPS** (camera access needs it) with GitHub Pages:
+   *Settings → Pages → Deploy from branch → `main` / root*.
+2. Open the URL on your phone and choose **Add to Home Screen**.
+3. Tape the phone down, set up your scene, and tap the red shutter for every frame.
+
+Running locally: `npx serve .` then open the printed address (localhost counts as secure).
+
+## Tech
+
+One `index.html` with zero dependencies (just Google Fonts), plus `manifest.json`, `sw.js` and `icon.svg`.
+Camera via `getUserMedia`, export via `canvas.captureStream()` + `MediaRecorder`, storage via IndexedDB.
+
+## Not affiliated
+
+Brickflick is an independent fan tool. It is not made, sponsored or endorsed by any toy company.
+LEGO® is a trademark of the LEGO Group.
+
+## License
+
+MIT

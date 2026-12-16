@@ -1,0 +1,12 @@
+{
+  "name": "Brickflick — stop-motion studio",
+  "short_name": "Brickflick",
+  "description": "Make stop-motion brick movies on your phone: onion skin, timeline, title cards, music and HD export.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#141416",
+  "theme_color": "#141416",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
