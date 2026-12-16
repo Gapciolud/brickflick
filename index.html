@@ -128,6 +128,12 @@ linear-gradient(transparent calc(33.33% - .5px),rgba(255,255,255,.35) 0 calc(33.
 .rec.live i{animation:blink 1s infinite}
 @keyframes blink{50%{opacity:.2}}
 #voiceBtn.on{background:var(--r);color:#fff}
+.lvl{inset:auto 10px 10px 10px!important;width:auto!important;height:8px!important;border-radius:4px;background:rgba(0,0,0,.55);overflow:hidden;pointer-events:none}
+.lvl i,.meter i{position:absolute;left:0;top:0;bottom:0;width:0;background:#7bd88f;transition:width .05s linear}
+.lvl b,.meter b{position:absolute;top:0;bottom:0;width:3px;background:#fff}
+.lvl.hit i,.meter.hit i{background:var(--r)}
+.meter{position:relative;height:28px;border-radius:10px;background:var(--bg);overflow:hidden;margin-top:6px}
+.meter span{position:absolute;inset:0;display:grid;place-items:center;font-size:13px;font-weight:600;color:#fff;text-shadow:0 1px 3px #000}
 .th.sel{box-shadow:inset 0 0 0 3px var(--y)}
 .th.cur{box-shadow:inset 0 0 0 3px #fff}
 .th.ins{margin-left:10px}
@@ -243,6 +249,7 @@ linear-gradient(transparent calc(33.33% - .5px),rgba(255,255,255,.35) 0 calc(33.
       <div id="flash"></div>
       <div id="count"></div>
       <div class="badge" id="badge"><i></i><span id="badgeT">Live</span></div>
+      <div class="lvl" id="lvl" hidden><i id="lvlB"></i><b id="lvlT"></b></div>
       <div id="nocam" hidden><p id="nocamT">Shutter opens your camera</p></div>
     </div>
   </div>
@@ -254,7 +261,7 @@ linear-gradient(transparent calc(33.33% - .5px),rgba(255,255,255,.35) 0 calc(33.
       <button class="btn" id="timerBtn"><svg class="i"><use href="#i-timer"/></svg><span id="timerT">Off</span></button>
       <button class="btn" id="flipBtn" aria-label="Switch camera"><svg class="i"><use href="#i-flip"/></svg></button>
       <button class="btn" id="lockBtn" hidden aria-pressed="false"><svg class="i"><use href="#i-lock"/></svg>Lock</button>
-      <button class="btn" id="voiceBtn" hidden aria-pressed="false"><svg class="i"><use href="#i-mic"/></svg>Say STOP</button>
+      <button class="btn" id="voiceBtn" aria-pressed="false"><svg class="i"><use href="#i-mic"/></svg>Hands-free</button>
       <button class="btn" id="sndBtn"><svg class="i"><use href="#i-snd"/></svg>Sound</button>
       <button class="btn" id="titleBtn"><svg class="i"><use href="#i-text"/></svg>Title</button>
     </div>
@@ -356,7 +363,7 @@ async function sampleProject(){
 /* toast & sheet */
 let toastT;function toast(msg,act,fn){$('#toastT').textContent=msg;const b=$('#toastB');b.hidden=!act;if(act){b.textContent=act;b.onclick=()=>{fn();$('#toast').hidden=true}}$('#toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>$('#toast').hidden=true,act?5000:2200)}
 function sheet(html,bind){const ob=$('#box'),nb=ob.cloneNode(false);ob.replaceWith(nb);nb.innerHTML=html;$('#sheet').hidden=false;bind&&bind($('#box'));const f=$('#box').querySelector('input[type=text]');if(f&&matchMedia('(pointer:fine)').matches)f.focus()}
-function closeSheet(){$('#sheet').hidden=true;$('#box').innerHTML=''}
+function closeSheet(){if(typeof calib!=='undefined'&&calib){calib=null;clapStop()}$('#sheet').hidden=true;$('#box').innerHTML=''}
 $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()});
 
 /* home */
@@ -403,7 +410,7 @@ function updInfo(){const p=st.cur;$('#pName').textContent=p.name;$('#pInfo').tex
   if(rev)$('#holdT').textContent='×'+p.frames[st.sel].hold;
   $('#mvL').disabled=st.sel<=0;$('#mvR').disabled=st.sel>=p.frames.length-1;
   const b=$('#badge');b.classList.toggle('rev',rev||st.playing);
-  $('#badgeT').textContent=st.playing?'Playing':rev?`Frame ${st.sel+1} of ${p.frames.length}`:st.insertAt!=null&&st.insertAt<p.frames.length?`Live · inserting after frame ${st.insertAt}`:`Live · frame ${p.frames.length+1}`;if(voiceOn&&!rev&&!st.playing)$('#badgeT').textContent+=' · say “stop”'}
+  $('#badgeT').textContent=st.playing?'Playing':rev?`Frame ${st.sel+1} of ${p.frames.length}`:st.insertAt!=null&&st.insertAt<p.frames.length?`Live · inserting after frame ${st.insertAt}`:`Live · frame ${p.frames.length+1}`;if(voiceOn&&!rev&&!st.playing)$('#badgeT').textContent+=hf.mode==='clap'?' · hands-free':' · say “stop”'}
 function renderStrip(){
   const p=st.cur,ins=st.sel<0&&st.insertAt!=null&&st.insertAt<p.frames.length?st.insertAt:-1;
   $('#fr').innerHTML=p.frames.map((f,i)=>`<button class="th${i===st.sel?' sel':''}${i===ins?' ins':''}" data-i="${i}" aria-label="Frame ${i+1}"><img src="${urls.get(f.id)||''}" alt=""><span>${i+1}</span>${f.hold>1?`<b>×${f.hold}</b>`:''}${f.sfx&&f.sfx.length?'<em><svg class="i"><use href="#i-snd"/></svg></em>':''}</button>`).join('')+
@@ -745,9 +752,9 @@ const nSR=cap&&cap.SpeechRecognition;
 let voiceOn=false,voiceLive=false,sr=null,lastShot=0,nRun=false,nListen=false;
 const isStop=t=>/(^|[^a-ząćęłńóśźż])(stop|stóp|stopp|stopu)([^a-ząćęłńóśźż]|$)/i.test(t||'');
 const vLang=()=>navigator.language||'pl-PL';
-$('#voiceBtn').hidden=isNative?!nSR:!SRc;
+const wordOK=isNative?!!nSR:!!SRc;
 let heardT;function heard(t){if(!t||!voiceLive)return;$('#badgeT').textContent='🎤 “'+t.trim().slice(-24)+'”';clearTimeout(heardT);heardT=setTimeout(()=>st.cur&&updInfo(),1500)}
-function voiceShot(){const n=Date.now();if(n-lastShot<1300||!st.cur||st.sel>=0||st.playing||!$('#sheet').hidden)return;if(!camOK){toast('Voice needs the live camera');return}lastShot=n;capture(true)}
+function voiceShot(){const n=Date.now();if(n-lastShot<1300||!st.cur||st.sel>=0||st.playing||!$('#sheet').hidden)return;if(!camOK){toast('Hands-free needs the live camera');return}lastShot=n;capture(true)}
 function webListen(){
   sr=new SRc();sr.lang=vLang();sr.continuous=true;sr.interimResults=true;sr.maxAlternatives=3;let fired=new Set();
   sr.onstart=()=>{fired=new Set()};
@@ -763,14 +770,60 @@ async function nativeListen(){
   nLoop();
 }
 function nLoop(){if(!voiceLive||nRun)return;nRun=true;nSR.start({language:vLang(),partialResults:true,popup:false,maxResults:3}).catch(()=>{nRun=false;if(voiceLive)setTimeout(nLoop,500)})}
-function voiceResume(){if(!voiceOn||voiceLive||!st.cur)return;voiceLive=true;if(nSR)nativeListen();else if(SRc)webListen()}
-function voicePause(){voiceLive=false;if(sr){try{sr.abort()}catch(e){}sr=null}if(nSR){nRun=false;nSR.stop().catch(()=>{})}}
-async function setVoice(on){
-  if(on&&nSR){try{const av=await nSR.available();if(!av||!av.available){toast('Speech recognition missing — install the Google app');return}const p=await nSR.requestPermissions();if(p.speechRecognition!=='granted'){toast('Allow the microphone to use voice');return}}catch(e){toast('Voice isn\u2019t available on this phone');return}}
-  voiceOn=on;const b=$('#voiceBtn');b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);
-  if(on){voiceResume();toast('Say “stop” to take a frame')}else voicePause();updInfo();
+/* hands-free: loud-sound trigger (clap, snap or a shouted "STOP!") — offline, instant */
+const hf={mode:'clap',sens:60};try{const o=JSON.parse(localStorage.getItem('bf-hf')||'{}');if(o.mode==='word'&&wordOK)hf.mode='word';if(o.sens>=0)hf.sens=o.sens}catch(e){}
+const saveHf=()=>{try{localStorage.setItem('bf-hf',JSON.stringify(hf))}catch(e){}};
+let clap=null,calib=null;
+async function clapStart(){
+  if(clap)return true;
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){toast('Microphone isn\u2019t available here');return false}
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    const ac=new (window.AudioContext||window.webkitAudioContext)();try{await ac.resume()}catch(e){}
+    const an=ac.createAnalyser();an.fftSize=1024;ac.createMediaStreamSource(stream).connect(an);
+    clap={stream,ac,an,buf:new Float32Array(an.fftSize),floor:-55,armed:true,quiet:0,raf:0,hitT:0};
+    const tick=()=>{if(!clap)return;const c=clap;c.an.getFloatTimeDomainData(c.buf);let sum=0;for(let i=0;i<c.buf.length;i++)sum+=c.buf[i]*c.buf[i];
+      const db=20*Math.log10(Math.sqrt(sum/c.buf.length)+1e-9),margin=34-hf.sens*.24,thr=Math.min(-6,Math.max(c.floor+margin,-48)),now=performance.now();
+      if(db<thr-4)c.floor=Math.max(-85,c.floor*.97+db*.03);
+      if(!c.armed){if(db<thr-6){if(!c.quiet)c.quiet=now;if(now-c.quiet>200)c.armed=true}else c.quiet=0}
+      else if(db>thr){c.armed=false;c.quiet=0;c.hitT=now;onLoud()}
+      drawMeter(db,thr,now-c.hitT<250);c.raf=requestAnimationFrame(tick)};
+    tick();return true
+  }catch(e){toast('Allow the microphone to use hands-free');return false}
 }
-$('#voiceBtn').onclick=()=>setVoice(!voiceOn);
+function clapStop(){if(!clap)return;cancelAnimationFrame(clap.raf);clap.stream.getTracks().forEach(t=>t.stop());clap.ac.close().catch(()=>{});clap=null;$('#lvl').hidden=true}
+function onLoud(){if(calib){calib();return}voiceShot()}
+function drawMeter(db,thr,hit){const pc=v=>Math.max(0,Math.min(100,(v+80)/80*100))+'%';
+  const L=$('#lvl');L.hidden=!!calib||!voiceOn;L.classList.toggle('hit',hit);$('#lvlB').style.width=pc(db);$('#lvlT').style.left=pc(thr);
+  const m=$('#box').querySelector('.meter');if(m){m.classList.toggle('hit',hit);m.querySelector('i').style.width=pc(db);m.querySelector('b').style.left=pc(thr)}}
+function voiceResume(){if(!voiceOn||voiceLive||!st.cur)return;voiceLive=true;if(hf.mode==='clap')clapStart().then(ok=>{if(!ok)setVoice(false)});else if(nSR)nativeListen();else if(SRc)webListen()}
+function voicePause(){voiceLive=false;clapStop();if(sr){try{sr.abort()}catch(e){}sr=null}if(nSR){nRun=false;nSR.stop().catch(()=>{})}}
+async function setVoice(on){
+  if(on&&hf.mode==='word'&&nSR){try{const av=await nSR.available();if(!av||!av.available){toast('Speech recognition missing — use Clap or shout');return}const p=await nSR.requestPermissions();if(p.speechRecognition!=='granted'){toast('Allow the microphone to use voice');return}}catch(e){toast('Voice isn\u2019t available on this phone');return}}
+  voicePause();voiceOn=on;const b=$('#voiceBtn');b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);
+  if(on){voiceResume();toast(hf.mode==='clap'?'Shout “STOP!” or clap to take a frame':'Say “stop” to take a frame')}updInfo();
+}
+function hfSheet(){
+  voicePause();
+  const draw=()=>`<h3>Hands-free shutter</h3><p>Take frames without touching the phone, so the shot never shakes.</p>
+  <label>Trigger</label><div class="chips"><button type="button" class="btn${hf.mode==='clap'?' on':''}" data-m="clap">Clap or shout</button>${wordOK?`<button type="button" class="btn${hf.mode==='word'?' on':''}" data-m="word">Say “stop”</button>`:''}</div>
+  ${hf.mode==='clap'?`<p style="margin-top:10px">Any short, loud sound takes a frame: shout “STOP!”, clap or snap. Works offline, no delay. Try it — the bar turns red when it would shoot.</p>
+  <label for="hs">Sensitivity</label><input type="range" id="hs" min="0" max="100" value="${hf.sens}" style="width:100%;accent-color:var(--y);min-height:44px">
+  <div class="meter"><i></i><b></b><span id="mt">Make a sound…</span></div>`:`<p style="margin-top:10px">Uses the phone's speech recognition, which needs internet and can be slow. If it doesn't react, use “Clap or shout”.</p>`}
+  <div class="row"><button type="button" class="btn" id="hc">Cancel</button><button type="button" class="btn y" id="hgo">Start hands-free</button></div>`;
+  let hits=0;
+  sheet(draw(),b=>{
+    const re=()=>{b.innerHTML=draw();if(hf.mode==='clap')clapStart();else clapStop()};
+    calib=()=>{const t=b.querySelector('#mt');if(t)t.textContent=`Detected! (${++hits})`;try{navigator.vibrate&&navigator.vibrate(20)}catch(e){}};
+    b.addEventListener('click',e=>{const m=e.target.closest('[data-m]');if(m){hf.mode=m.dataset.m;saveHf();re();return}
+      if(e.target.closest('#hc')){calib=null;clapStop();closeSheet();return}
+      if(e.target.closest('#hgo')){calib=null;clapStop();closeSheet();setVoice(true)}});
+    b.addEventListener('input',e=>{if(e.target.id==='hs'){hf.sens=+e.target.value;saveHf()}});
+    if(hf.mode==='clap')clapStart();
+  });
+}
+$('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet'&&calib){calib=null;clapStop()}});
+$('#voiceBtn').onclick=()=>voiceOn?setVoice(false):hfSheet();
 
 /* keyboard & Bluetooth shutter remotes */
 document.addEventListener('keydown',e=>{

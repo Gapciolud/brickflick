@@ -16,7 +16,7 @@ No install, no account, no ads. Open it in your phone's browser, add it to your 
 | **Title cards** | Brick-studded title and credit cards in four colours. |
 | **Soundtrack** | Add any audio file — it plays in preview and is mixed into the export. |
 | **HD export** | 1280×720 MP4 (Safari) or WebM (Chrome/Android), then save or share straight to your gallery. |
-| **Say “stop” shutter** | Turn on *Say STOP* and just say “stop” to take a frame — hands off the phone, no shake. |
+| **Hands-free shutter** | Shout “STOP!”, clap or snap — any short loud sound takes a frame. Offline and instant, with a live level meter and sensitivity slider. (Speech-recognition “stop” is available too.) |
 | **Sound effects** | 14 built-in sounds (explosions, crash, squeaks, tiny scream, laser, boing, footsteps…) attached to any frame. |
 | **Record your voice** | Record dialogue or your own effects (up to 30 s) straight onto a frame, or add any audio file. |
 | **Sound layers** | Sounds show as bars under the frames, stacked in layers. Drag a bar to move it, tap it to cut where it stops or change its volume. |
