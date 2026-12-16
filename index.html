@@ -101,7 +101,16 @@ linear-gradient(transparent calc(33.33% - .5px),rgba(255,255,255,.35) 0 calc(33.
 .shutter i{display:block;width:100%;height:100%;border-radius:50%;background:var(--r);transition:transform .12s}
 .shutter:active i{transform:scale(.88)}
 .shutter.rev i{background:var(--y)}
-.strip{position:relative;display:flex;gap:6px;padding:4px 10px 10px;scroll-snap-type:x proximity}
+.strip{position:relative;padding:4px 10px 10px}
+.fr{display:flex;gap:6px;width:max-content}
+.lane{position:relative;margin-top:6px}
+.sb{position:absolute;height:26px;border-radius:8px;border:0;background:var(--b);color:#fff;font-size:12px;font-weight:600;padding:0 8px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;touch-action:none;cursor:grab;box-shadow:inset 0 -3px rgba(0,0,0,.2)}
+.sb.v{background:#c2410c}
+.sb.cut{border-right:4px solid var(--y)}
+.sb.drag{opacity:.85;cursor:grabbing;z-index:2;outline:2px solid #fff}
+.sb:focus-visible{outline:3px solid var(--y)}
+.ed .hold{display:inline-flex}
+.ed .hold span{padding:0 6px}
 .th{position:relative;flex:none;width:96px;aspect-ratio:16/9;border-radius:10px;border:0;padding:0;background:#000;overflow:hidden;scroll-snap-align:center}
 .th img{width:100%;height:100%;object-fit:cover;display:block}
 .th span{position:absolute;left:4px;bottom:3px;font-size:12px;font-weight:600;background:rgba(0,0,0,.6);border-radius:6px;padding:0 5px}
@@ -127,13 +136,13 @@ linear-gradient(transparent calc(33.33% - .5px),rgba(255,255,255,.35) 0 calc(33.
 .th.live span{background:none;color:var(--mute);left:0;right:0;text-align:center}
 .side{display:contents}
 @media (orientation:landscape) and (max-height:560px){
- #studio{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr) auto}
- .bar{grid-column:1/3}
- .stagewrap{grid-row:2}
- .strip{grid-column:1;grid-row:3}
- .side{display:flex;flex-direction:column;grid-column:2;grid-row:2/4;width:220px;overflow-y:auto;padding-bottom:10px}
- .tools,.acts{flex-wrap:wrap;overflow:visible}
- .deck{gap:14px}
+ #studio{display:grid;grid-template-columns:minmax(0,1fr) 112px;grid-template-rows:auto minmax(0,1fr) auto auto}
+ .bar{grid-column:1/3;padding:2px 10px}
+ .stagewrap{grid-column:1;grid-row:2;padding-top:2px}
+ .tools,.acts{grid-column:1;grid-row:3;flex-wrap:nowrap;overflow-x:auto;padding-top:6px}
+ .strip{grid-column:1;grid-row:4;padding-bottom:6px}
+ .deck{grid-column:2;grid-row:2/5;flex-direction:column;justify-content:space-evenly;gap:20px;padding:6px 0;border-left:1px solid var(--line);margin-left:6px}
+ .th{width:76px}
 }
 
 /* sheet + toast */
@@ -264,7 +273,7 @@ linear-gradient(transparent calc(33.33% - .5px),rgba(255,255,255,.35) 0 calc(33.
       <button class="btn round" id="impBtn" aria-label="Import photos"><svg class="i"><use href="#i-img"/></svg></button>
     </div>
   </div>
-  <div class="strip scroll" id="strip"></div>
+  <div class="strip scroll" id="strip"><div class="fr" id="fr"></div><div class="lane" id="lane" aria-label="Sound layers"></div></div>
 </section>
 
 <div class="sheet" id="sheet" hidden><div class="box" id="box" role="dialog" aria-modal="true"></div></div>
@@ -346,7 +355,7 @@ async function sampleProject(){
 
 /* toast & sheet */
 let toastT;function toast(msg,act,fn){$('#toastT').textContent=msg;const b=$('#toastB');b.hidden=!act;if(act){b.textContent=act;b.onclick=()=>{fn();$('#toast').hidden=true}}$('#toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>$('#toast').hidden=true,act?5000:2200)}
-function sheet(html,bind){$('#box').innerHTML=html;$('#sheet').hidden=false;bind&&bind($('#box'));const f=$('#box').querySelector('input[type=text]');if(f&&matchMedia('(pointer:fine)').matches)f.focus()}
+function sheet(html,bind){const ob=$('#box'),nb=ob.cloneNode(false);ob.replaceWith(nb);nb.innerHTML=html;$('#sheet').hidden=false;bind&&bind($('#box'));const f=$('#box').querySelector('input[type=text]');if(f&&matchMedia('(pointer:fine)').matches)f.focus()}
 function closeSheet(){$('#sheet').hidden=true;$('#box').innerHTML=''}
 $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()});
 
@@ -384,7 +393,7 @@ async function openProject(id){
   cancelAnimationFrame(heroRaf);st.cur=p;st.sel=-1;st.insertAt=null;st.undo=[];$('#undo').disabled=true;
   $('#home').hidden=true;$('#studio').hidden=false;window.scrollTo(0,0);
   await Promise.all(p.frames.map(f=>urlOf(f.id)));
-  setMusic();renderStrip();updInfo();await startCam();refreshStage();
+  setMusic();renderStrip();updInfo();preloadSfx(p).then(()=>st.cur===p&&renderLane());await startCam();refreshStage();
 }
 async function leaveStudio(){voicePause();stopPlay();stopCam();clearTimeout(saveT);if(st.cur)await putProj(st.cur);st.cur=null;$('#studio').hidden=true;$('#home').hidden=false;renderHome()}
 $('#back').onclick=leaveStudio;
@@ -397,10 +406,12 @@ function updInfo(){const p=st.cur;$('#pName').textContent=p.name;$('#pInfo').tex
   $('#badgeT').textContent=st.playing?'Playing':rev?`Frame ${st.sel+1} of ${p.frames.length}`:st.insertAt!=null&&st.insertAt<p.frames.length?`Live · inserting after frame ${st.insertAt}`:`Live · frame ${p.frames.length+1}`;if(voiceOn&&!rev&&!st.playing)$('#badgeT').textContent+=' · say “stop”'}
 function renderStrip(){
   const p=st.cur,ins=st.sel<0&&st.insertAt!=null&&st.insertAt<p.frames.length?st.insertAt:-1;
-  $('#strip').innerHTML=p.frames.map((f,i)=>`<button class="th${i===st.sel?' sel':''}${i===ins?' ins':''}" data-i="${i}" aria-label="Frame ${i+1}"><img src="${urls.get(f.id)||''}" alt=""><span>${i+1}</span>${f.hold>1?`<b>×${f.hold}</b>`:''}${f.sfx&&f.sfx.length?'<em><svg class="i"><use href="#i-snd"/></svg></em>':''}</button>`).join('')+
+  $('#fr').innerHTML=p.frames.map((f,i)=>`<button class="th${i===st.sel?' sel':''}${i===ins?' ins':''}" data-i="${i}" aria-label="Frame ${i+1}"><img src="${urls.get(f.id)||''}" alt=""><span>${i+1}</span>${f.hold>1?`<b>×${f.hold}</b>`:''}${f.sfx&&f.sfx.length?'<em><svg class="i"><use href="#i-snd"/></svg></em>':''}</button>`).join('')+
   `<button class="th live${st.sel<0?' sel':''}" data-i="-1" aria-label="Live camera"><svg class="i"><use href="#i-cam"/></svg><span>Live</span></button>`;
   const sp=$('#strip'),s=sp.querySelector(ins>=0?'.ins':'.sel');if(s)sp.scrollTo({left:s.offsetLeft-sp.clientWidth/2+s.offsetWidth/2,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
+  renderLane();
 }
+addEventListener('resize',()=>{if(st.cur&&!$('#studio').hidden)renderLane()});
 $('#strip').addEventListener('click',e=>{const b=e.target.closest('.th');if(!b)return;const i=+b.dataset.i;i<0?goLive():selectFrame(i)});
 async function refreshStage(){
   const p=st.cur,rev=st.sel>=0||st.playing;
@@ -497,15 +508,15 @@ async function play(){
   vid.hidden=true;$('#view').hidden=false;$('#nocam').hidden=true;octx.clearRect(0,0,W,H);updInfo();
   await preloadSfx(p);getAC();const step=1000/p.fps;let t0=performance.now()-start*step,last=-1,lastN=start-1;
   if(musicEl){musicEl.currentTime=start*step/1000;musicEl.play().catch(()=>{})}
-  const ths=$('#strip').children;
+  const ths=$('#fr').children;
   const tick=()=>{if(!st.playing)return;let n=Math.floor((performance.now()-t0)/step);
     if(n>=s.length){if(p.loop!==false){t0=performance.now();n=0;lastN=-1;if(musicEl){musicEl.currentTime=0}}else{stopPlay();return}}
-    for(let m=lastN+1;m<=n;m++)if(m===0||s[m]!==s[m-1])playFrameSfx(p.frames[s[m]]);lastN=Math.max(lastN,n);
+    for(let m=lastN+1;m<=n;m++)if(m===0||s[m]!==s[m-1])playFrameSfx(p,s[m]);lastN=Math.max(lastN,n);
     const i=s[n];if(i!==last){const b=bmps.get(p.frames[i].id);b&&vctx.drawImage(b,0,0,W,H);ths[last]&&ths[last].classList.remove('cur');ths[i]&&ths[i].classList.add('cur');last=i}
     playRaf=requestAnimationFrame(tick)};
   tick();
 }
-function stopPlay(){if(!st.playing)return;st.playing=false;cancelAnimationFrame(playRaf);musicEl&&musicEl.pause();$('#playI').setAttribute('href','#i-play');$('#playBtn').setAttribute('aria-label','Play');document.querySelectorAll('.th.cur').forEach(t=>t.classList.remove('cur'));if(st.cur)refreshStage()}
+function stopPlay(){stopSfx();if(!st.playing)return;st.playing=false;cancelAnimationFrame(playRaf);musicEl&&musicEl.pause();$('#playI').setAttribute('href','#i-play');$('#playBtn').setAttribute('aria-label','Play');document.querySelectorAll('.th.cur').forEach(t=>t.classList.remove('cur'));if(st.cur)refreshStage()}
 $('#playBtn').onclick=play;
 
 /* title cards */
@@ -577,7 +588,7 @@ $('#expBtn').onclick=()=>{
         const chunks=[],rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:8e6});
         rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);const done=new Promise(r=>rec.onstop=r);
         rec.start(250);src&&src.start();const step=1000/p.fps,t0=performance.now();
-        if(adest&&hasSfx){const a0=ac.currentTime+.02;s.forEach((fi,m)=>{if(m===0||s[m-1]!==fi)(p.frames[fi].sfx||[]).forEach(x=>{const b=sfxBufs.get(x.src);if(b){const n=ac.createBufferSource();n.buffer=b;n.connect(adest);n.start(a0+m*step/1000)}})})}
+        if(adest&&hasSfx){const a0=ac.currentTime+.02;s.forEach((fi,m)=>{if(m===0||s[m-1]!==fi)(p.frames[fi].sfx||[]).forEach(x=>{const b=sfxBufs.get(x.src);if(b)playSfxAt(ac,adest,b,x,a0+m*step/1000,sndDur(p,fi,x))})})}
         for(let n=0;n<s.length;n++){x.drawImage(bm[s[n]],0,0,W,H);bar.style.width=((n+1)/s.length*100)+'%';const w=t0+(n+1)*step-performance.now();if(w>0)await sleep(w)}
         rec.stop();src&&src.stop();await done;ac&&ac.close();stream.getTracks().forEach(t=>t.stop());
         const ext=mime.includes('mp4')?'mp4':'webm',out=new Blob(chunks,{type:mime.split(';')[0]}),file=new File([out],`${fname}.${ext}`,{type:out.type});
@@ -628,14 +639,73 @@ async function bufOf(src){
 }
 function playBuf(b){const ac=getAC();if(!ac||!b)return;const n=ac.createBufferSource();n.buffer=b;n.connect(ac.destination);n.start()}
 async function preloadSfx(p){await Promise.all(p.frames.flatMap(f=>(f.sfx||[]).map(x=>bufOf(x.src))))}
-function playFrameSfx(f){(f.sfx||[]).forEach(x=>{const b=sfxBufs.get(x.src);if(b)playBuf(b);else bufOf(x.src).then(playBuf)})}
+const liveSfx=new Set();
+function stopSfx(){liveSfx.forEach(n=>{try{n.stop()}catch(e){}});liveSfx.clear()}
+function playSfxAt(ac,dest,b,x,when,dur){const n=ac.createBufferSource(),g=ac.createGain(),v=x.vol??1;n.buffer=b;g.gain.value=v;n.connect(g);g.connect(dest);n.start(when);if(x.cut&&dur<b.duration){g.gain.setValueAtTime(v,Math.max(when,when+dur-.04));g.gain.linearRampToValueAtTime(0,when+dur);n.stop(when+dur+.02)}return n}
+function playFrameSfx(p,fi){(p.frames[fi].sfx||[]).forEach(async x=>{const b=sfxBufs.get(x.src)||await bufOf(x.src),ac=getAC();if(!b||!ac)return;const n=playSfxAt(ac,ac.destination,b,x,ac.currentTime,sndDur(p,fi,x));liveSfx.add(n);n.onended=()=>liveSfx.delete(n)})}
+/* sound layers: timeline lane under the frames */
+function spanEnd(p,fi,secs){let t=0;for(let i=fi;i<p.frames.length;i++){const d=p.frames[i].hold/p.fps;if(t+d>=secs)return i+(secs-t)/d;t+=d}return p.frames.length}
+function cutSecs(p,fi,n){let t=0;for(let i=fi;i<Math.min(p.frames.length,fi+n);i++)t+=p.frames[i].hold/p.fps;return t}
+function sndDur(p,fi,x){const b=sfxBufs.get(x.src),full=b?b.duration:.5;return x.cut?Math.min(full,cutSecs(p,fi,x.cut)):full}
+function findSfx(id){const fr=st.cur.frames;for(let fi=0;fi<fr.length;fi++){const k=(fr[fi].sfx||[]).findIndex(x=>x.id===id);if(k>=0)return {fi,k,x:fr[fi].sfx[k]}}return null}
+function moveSfx(id,to){const l=findSfx(id);if(!l||to===l.fi)return;pushUndo();const fr=st.cur.frames;fr[l.fi].sfx=fr[l.fi].sfx.filter(x=>x.id!==id);fr[to].sfx=[...(fr[to].sfx||[]),l.x];save();renderStrip()}
+function patchSfx(id,patch,undo){const l=findSfx(id);if(!l)return;if(undo!==false)pushUndo();const f=st.cur.frames[l.fi];f.sfx=f.sfx.map(x=>x.id===id?{...x,...patch}:x);save();renderLane()}
+function renderLane(){
+  const p=st.cur,lane=$('#lane'),ths=$('#fr').children;if(!p)return;
+  const items=[];p.frames.forEach((f,i)=>(f.sfx||[]).forEach(x=>{if(!x.id)x.id=uid();items.push({x,i})}));
+  if(!items.length){lane.innerHTML='';lane.style.height='0';return}
+  const off=lane.offsetLeft,step=(ths[0]?ths[0].offsetWidth:96)+6;
+  const px=v=>{const k=Math.min(Math.floor(v),ths.length-1),th=ths[k];return th?th.offsetLeft-off+(v-k)*step:0};
+  const rows=[];
+  lane.innerHTML=items.map(({x,i})=>{const e=Math.max(i+.4,spanEnd(p,i,sndDur(p,i,x)));let r=rows.findIndex(end=>end<=i+.01);if(r<0){r=rows.length;rows.push(0)}rows[r]=e;const l=px(i),w=Math.max(44,px(e)-l-4);
+    return `<button class="sb${x.src.startsWith('snd:')?' v':''}${x.cut?' cut':''}" data-sid="${esc(x.id)}" style="left:${l}px;top:${r*32}px;width:${w}px" aria-label="${esc(x.name)}, frame ${i+1}. Drag to move, tap to edit">${esc(x.name)}</button>`}).join('');
+  lane.style.height=rows.length*32+'px';lane.style.width=$('#fr').scrollWidth+'px';
+}
+{let drag=null;const lane=$('#lane');
+  lane.addEventListener('pointerdown',e=>{const b=e.target.closest('.sb');if(!b)return;e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch(_){}drag={b,id:b.dataset.sid,x0:e.clientX,moved:false}});
+  lane.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x0;if(Math.abs(dx)>8)drag.moved=true;if(drag.moved){drag.b.style.transform=`translateX(${dx}px)`;drag.b.classList.add('drag')}});
+  lane.addEventListener('pointerup',e=>{if(!drag)return;const d=drag;drag=null;d.b.style.transform='';d.b.classList.remove('drag');const l=findSfx(d.id);if(!l)return;
+    if(!d.moved){sndEditor(d.id);return}
+    const ths=$('#fr').children,step=(ths[0]?ths[0].offsetWidth:96)+6,to=Math.max(0,Math.min(st.cur.frames.length-1,l.fi+Math.round((e.clientX-d.x0)/step)));
+    if(to!==l.fi){moveSfx(d.id,to);toast(`${l.x.name} → frame ${to+1}`,'Undo',undo)}});
+  lane.addEventListener('pointercancel',()=>{if(drag){drag.b.style.transform='';drag.b.classList.remove('drag');drag=null}});
+  lane.addEventListener('keydown',e=>{const b=e.target.closest('.sb');if(!b)return;const l=findSfx(b.dataset.sid);if(!l)return;
+    if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();e.stopPropagation();const to=Math.max(0,Math.min(st.cur.frames.length-1,l.fi+(e.key==='ArrowLeft'?-1:1)));moveSfx(b.dataset.sid,to);const nb=$('#lane').querySelector(`[data-sid="${CSS.escape(b.dataset.sid)}"]`);nb&&nb.focus()}});
+}
+function sndEditor(id){
+  stopPlay();const p=st.cur;
+  const draw=()=>{const l=findSfx(id),el=$('#box').querySelector('#ed');if(!l){closeSheet();return}const x=l.x,b=sfxBufs.get(x.src),full=b?b.duration:0,d=sndDur(p,l.fi,x),vol=Math.round((x.vol??1)*100);
+    el.innerHTML=`<h3>${esc(x.name)}</h3><p>${full.toFixed(1)} s sound. Tip: drag its bar under the frames to move it.</p>
+    <label>Starts on</label><div class="hold"><button type="button" class="btn ico" data-a="l" aria-label="One frame earlier"><svg class="i"><use href="#i-back"/></svg></button><span>Frame ${l.fi+1}</span><button type="button" class="btn ico" data-a="r" aria-label="One frame later"><svg class="i"><use href="#i-right"/></svg></button></div>
+    ${st.sel>=0&&st.sel!==l.fi?`<button type="button" class="btn" data-a="here" style="margin-left:6px">Move to frame ${st.sel+1}</button>`:''}
+    <label>Stops</label><div class="hold"><button type="button" class="btn ico" data-a="c-" aria-label="Stop earlier"><svg class="i"><use href="#i-minus"/></svg></button><span>${x.cut?`after ${x.cut} frame${x.cut>1?'s':''} · ${d.toFixed(1)} s`:`at the end · ${full.toFixed(1)} s`}</span><button type="button" class="btn ico" data-a="c+" aria-label="Stop later"><svg class="i"><use href="#i-plus"/></svg></button></div>
+    ${x.cut?'<button type="button" class="btn" data-a="full" style="margin-left:6px">Play to the end</button>':''}
+    <label for="svol">Volume <b id="svl">${vol}%</b></label><input type="range" id="svol" min="0" max="200" step="5" value="${vol}" style="width:100%;accent-color:var(--y);min-height:44px">
+    <div class="row"><button type="button" class="btn" data-a="play"><svg class="i"><use href="#i-play"/></svg>Listen</button><button type="button" class="btn" data-a="del" style="color:var(--r)"><svg class="i"><use href="#i-trash"/></svg>Delete</button><button type="button" class="btn y" data-a="ok">Done</button></div>`};
+  sheet('<div class="ed" id="ed"></div>',b=>{
+    b.addEventListener('click',e=>{const a=e.target.closest('[data-a]');if(!a)return;const l=findSfx(id);if(!l)return;const x=l.x,n=p.frames.length,k=a.dataset.a;
+      const nat=Math.max(1,Math.ceil(spanEnd(p,l.fi,(sfxBufs.get(x.src)||{duration:.5}).duration)-l.fi-1e-6));
+      if(k==='l'&&l.fi>0)moveSfx(id,l.fi-1);
+      else if(k==='r'&&l.fi<n-1)moveSfx(id,l.fi+1);
+      else if(k==='here')moveSfx(id,st.sel);
+      else if(k==='c-')patchSfx(id,{cut:Math.max(1,(x.cut||nat)-1)});
+      else if(k==='c+'){const c=(x.cut||nat)+1;patchSfx(id,{cut:c>=nat?0:c})}
+      else if(k==='full')patchSfx(id,{cut:0});
+      else if(k==='play'){stopSfx();const bb=sfxBufs.get(x.src),ac=getAC();if(bb&&ac){const nn=playSfxAt(ac,ac.destination,bb,x,ac.currentTime,sndDur(p,l.fi,x));liveSfx.add(nn)}return}
+      else if(k==='del'){pushUndo();const f=p.frames[l.fi];f.sfx=f.sfx.filter(y=>y.id!==id);save();renderStrip();closeSheet();toast(`${x.name} deleted`,'Undo',undo);return}
+      else if(k==='ok'){stopSfx();closeSheet();return}
+      draw()});
+    b.addEventListener('input',e=>{if(e.target.id==='svol')b.querySelector('#svl').textContent=e.target.value+'%'});
+    b.addEventListener('change',e=>{if(e.target.id==='svol')patchSfx(id,{vol:e.target.value/100})});
+    draw()});
+}
 let voiceCount=0;
 function soundSheet(){
   const p=st.cur;if(!p.frames.length){toast('Shoot a frame first');return}
   const fi=st.sel>=0?st.sel:p.frames.length-1,fr=p.frames[fi];stopPlay();getAC();
   let recorder=null,recStream=null,recT=0;
-  const addSfx=(x)=>{pushUndo();fr.sfx=[...(fr.sfx||[]),x];save();renderStrip();draw();toast(`${x.name} added to frame ${fi+1}`)};
-  const list=()=>(fr.sfx||[]).map((x,i)=>`<div class="sfx"><button type="button" class="btn nm" data-pl="${esc(x.src)}"><svg class="i"><use href="#i-play"/></svg>${esc(x.name)}</button><button type="button" class="btn ico" data-rm="${i}" aria-label="Remove ${esc(x.name)}" style="color:var(--r)"><svg class="i"><use href="#i-trash"/></svg></button></div>`).join('')||'<p style="margin:0">No sounds on this frame yet.</p>';
+  const addSfx=(x)=>{x.id=uid();pushUndo();fr.sfx=[...(fr.sfx||[]),x];save();renderStrip();draw();toast(`${x.name} added to frame ${fi+1}`)};
+  const list=()=>(fr.sfx||[]).map((x,i)=>`<div class="sfx"><button type="button" class="btn nm" data-pl="${esc(x.src)}"><svg class="i"><use href="#i-play"/></svg>${esc(x.name)}</button><button type="button" class="btn ico" data-ed="${esc(x.id||'')}" aria-label="Edit ${esc(x.name)}"><svg class="i"><use href="#i-set"/></svg></button><button type="button" class="btn ico" data-rm="${i}" aria-label="Remove ${esc(x.name)}" style="color:var(--r)"><svg class="i"><use href="#i-trash"/></svg></button></div>`).join('')||'<p style="margin:0">No sounds on this frame yet.</p>';
   const draw=()=>{const el=$('#box').querySelector('#onf');if(el)el.innerHTML=list()};
   sheet(`<h3>Sound on frame ${fi+1}</h3><p>The sound starts when this frame appears — in the preview and in the exported video. Tap a name to listen, + to add.</p>
   <label>Sound library</label><div class="sfxg">${SFX.map(x=>`<div class="sfx"><button type="button" class="btn nm" data-pl="lib:${x[0]}"><svg class="i"><use href="#i-play"/></svg>${x[1]}</button><button type="button" class="btn add" data-add="${x[0]}" aria-label="Add ${x[1]}"><svg class="i"><use href="#i-plus"/></svg></button></div>`).join('')}</div>
@@ -645,6 +715,7 @@ function soundSheet(){
     b.addEventListener('click',async e=>{
       const pl=e.target.closest('[data-pl]');if(pl){playBuf(await bufOf(pl.dataset.pl));return}
       const ad=e.target.closest('[data-add]');if(ad){const x=SFX.find(x=>x[0]===ad.dataset.add);addSfx({src:'lib:'+x[0],name:x[1]});return}
+      const ed=e.target.closest('[data-ed]');if(ed&&ed.dataset.ed){stopRec();sndEditor(ed.dataset.ed);return}
       const rm=e.target.closest('[data-rm]');if(rm){pushUndo();fr.sfx=fr.sfx.filter((_,i)=>i!==+rm.dataset.rm);save();renderStrip();draw()}
     });
     b.querySelector('#sDone').onclick=()=>{stopRec();closeSheet()};
