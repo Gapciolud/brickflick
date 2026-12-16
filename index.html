@@ -521,11 +521,18 @@ $('#mus').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||
 
 /* export */
 function pickMime(){if(!window.MediaRecorder)return '';for(const m of ['video/mp4;codecs=avc1.42E01E','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'])if(MediaRecorder.isTypeSupported(m))return m;return ''}
+const cap=window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform()?window.Capacitor.Plugins:null;
+async function nativeShare(name,blob,title){
+  const b64=await new Promise((r,j)=>{const fr=new FileReader();fr.onload=()=>r(String(fr.result).split(',')[1]);fr.onerror=j;fr.readAsDataURL(blob)});
+  const w=await cap.Filesystem.writeFile({path:name,data:b64,directory:'CACHE'});
+  try{await cap.Share.share({title:title||name,files:[w.uri],dialogTitle:'Save or send your movie'})}catch(e){}
+}
 async function saveFile(name,blob){
+  if(cap&&cap.Filesystem&&cap.Share){try{await nativeShare(name,blob)}catch(e){toast('Couldn\u2019t save that file')}return}
   if(dl){try{await dl.save({filename:name,data:blob});toast('Saved');return}catch(e){if(e&&e.code==='declined'){toast('Not saved');return}if(e&&e.code==='host_unavailable'){toast('Open this page in a browser to save files');return}}}
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
 }
-const canShare=f=>{try{return !dl&&navigator.canShare&&navigator.canShare({files:[f]})}catch(e){return false}};
+const canShare=f=>{try{return !dl&&!cap&&navigator.canShare&&navigator.canShare({files:[f]})}catch(e){return false}};
 $('#expBtn').onclick=()=>{
   stopPlay();const p=st.cur,s=seq(p),mime=pickMime();
   if(!s.length){toast('Shoot a frame first');return}
@@ -582,7 +589,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden
   renderHome();
 })();
 try{if(window.claude&&window.claude.use)window.claude.use('downloads').then(d=>{dl=d}).catch(()=>{})}catch(e){}
-try{if('serviceWorker' in navigator&&location.protocol==='https:'&&!window.claude)navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
+try{if('serviceWorker' in navigator&&location.protocol==='https:'&&!window.claude&&!cap)navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
 }
 </script>
 </body>

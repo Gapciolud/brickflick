@@ -20,6 +20,15 @@ No install, no account, no ads. Open it in your phone's browser, add it to your 
 | **Offline + private** | Installable PWA. Every frame stays on your device (IndexedDB). |
 | **Any frame rate** | 5, 8, 10, 12, 15 or 24 fps. |
 
+## Get the Android app
+
+1. On your Android phone, open **[Releases → Brickflick for Android](https://github.com/Gapciolud/brickflick/releases/tag/android-latest)** and tap **Brickflick.apk**.
+2. Open the downloaded file. If Android asks, allow your browser to install apps.
+3. Open Brickflick and allow the camera.
+
+The APK is rebuilt automatically by GitHub Actions on every push (`.github/workflows/android.yml`, using [Capacitor](https://capacitorjs.com)).
+On iPhone, open the web app in Safari and choose **Share → Add to Home Screen**.
+
 ## Use it
 
 1. **Try it now: https://gapciolud.github.io/brickflick/** — or host your own copy over **HTTPS** (camera access needs it) with GitHub Pages:
