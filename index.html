@@ -540,7 +540,11 @@ $('#mus').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||
 
 /* export */
 function pickMime(){if(!window.MediaRecorder)return '';for(const m of ['video/mp4;codecs=avc1.42E01E','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'])if(MediaRecorder.isTypeSupported(m))return m;return ''}
-const cap=window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform()?window.Capacitor.Plugins:null;
+/* native plugins in the Android app: talk to the Capacitor bridge directly (no bundler, no @capacitor/core) */
+const CAP=window.Capacitor,isNative=!!(CAP&&CAP.isNativePlatform&&CAP.isNativePlatform());
+const hasPlug=n=>!!(CAP&&CAP.PluginHeaders&&CAP.PluginHeaders.some(h=>h.name===n));
+const plug=n=>hasPlug(n)&&CAP.nativePromise?new Proxy({},{get:(_,m)=>m==='then'?undefined:m==='addListener'?(e,cb)=>Promise.resolve(CAP.addListener(n,e,cb)):(o)=>CAP.nativePromise(n,m,o||{})}):null;
+const cap=isNative?{Filesystem:plug('Filesystem'),Share:plug('Share'),SpeechRecognition:plug('SpeechRecognition')}:null;
 async function nativeShare(name,blob,title){
   const b64=await new Promise((r,j)=>{const fr=new FileReader();fr.onload=()=>r(String(fr.result).split(',')[1]);fr.onerror=j;fr.readAsDataURL(blob)});
   const w=await cap.Filesystem.writeFile({path:name,data:b64,directory:'CACHE'});
@@ -670,19 +674,20 @@ const nSR=cap&&cap.SpeechRecognition;
 let voiceOn=false,voiceLive=false,sr=null,lastShot=0,nRun=false,nListen=false;
 const isStop=t=>/(^|[^a-ząćęłńóśźż])(stop|stóp|stopp|stopu)([^a-ząćęłńóśźż]|$)/i.test(t||'');
 const vLang=()=>navigator.language||'pl-PL';
-$('#voiceBtn').hidden=!(SRc||nSR);
+$('#voiceBtn').hidden=isNative?!nSR:!SRc;
+let heardT;function heard(t){if(!t||!voiceLive)return;$('#badgeT').textContent='🎤 “'+t.trim().slice(-24)+'”';clearTimeout(heardT);heardT=setTimeout(()=>st.cur&&updInfo(),1500)}
 function voiceShot(){const n=Date.now();if(n-lastShot<1300||!st.cur||st.sel>=0||st.playing||!$('#sheet').hidden)return;if(!camOK){toast('Voice needs the live camera');return}lastShot=n;capture(true)}
 function webListen(){
   sr=new SRc();sr.lang=vLang();sr.continuous=true;sr.interimResults=true;sr.maxAlternatives=3;let fired=new Set();
   sr.onstart=()=>{fired=new Set()};
-  sr.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){if(fired.has(i))continue;const r=e.results[i];for(let a=0;a<r.length;a++)if(isStop(r[a].transcript)){fired.add(i);voiceShot();break}}};
-  sr.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){setVoice(false);toast('Microphone blocked — allow it to use voice')}};
+  sr.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){if(fired.has(i))continue;const r=e.results[i];heard(r[0].transcript);for(let a=0;a<r.length;a++)if(isStop(r[a].transcript)){fired.add(i);voiceShot();break}}};
+  sr.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){setVoice(false);toast('Microphone blocked — allow it to use voice')}else if(e.error==='network'){toast('Voice needs an internet connection')}else if(e.error==='audio-capture'){toast('Microphone is busy')}};
   sr.onend=()=>{if(voiceLive)setTimeout(()=>{if(voiceLive)try{sr.start()}catch(e){}},200)};
   try{sr.start()}catch(e){}
 }
 async function nativeListen(){
   if(!nListen){nListen=true;
-    await nSR.addListener('partialResults',d=>{if(nRun&&d&&d.matches&&d.matches.some(isStop)){nRun=false;voiceShot();nSR.stop().catch(()=>{})}});
+    await nSR.addListener('partialResults',d=>{if(d&&d.matches&&d.matches[0])heard(d.matches[0]);if(nRun&&d&&d.matches&&d.matches.some(isStop)){nRun=false;voiceShot();nSR.stop().catch(()=>{})}});
     await nSR.addListener('listeningState',d=>{if(d&&d.status==='stopped'){nRun=false;if(voiceLive)setTimeout(nLoop,150)}})}
   nLoop();
 }
@@ -690,7 +695,7 @@ function nLoop(){if(!voiceLive||nRun)return;nRun=true;nSR.start({language:vLang(
 function voiceResume(){if(!voiceOn||voiceLive||!st.cur)return;voiceLive=true;if(nSR)nativeListen();else if(SRc)webListen()}
 function voicePause(){voiceLive=false;if(sr){try{sr.abort()}catch(e){}sr=null}if(nSR){nRun=false;nSR.stop().catch(()=>{})}}
 async function setVoice(on){
-  if(on&&nSR){try{const p=await nSR.requestPermissions();if(p.speechRecognition!=='granted'){toast('Allow the microphone to use voice');return}}catch(e){toast('Voice isn\u2019t available on this phone');return}}
+  if(on&&nSR){try{const av=await nSR.available();if(!av||!av.available){toast('Speech recognition missing — install the Google app');return}const p=await nSR.requestPermissions();if(p.speechRecognition!=='granted'){toast('Allow the microphone to use voice');return}}catch(e){toast('Voice isn\u2019t available on this phone');return}}
   voiceOn=on;const b=$('#voiceBtn');b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);
   if(on){voiceResume();toast('Say “stop” to take a frame')}else voicePause();updInfo();
 }
