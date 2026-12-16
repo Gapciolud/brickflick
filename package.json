@@ -1,6 +1,6 @@
 {
   "name": "brickflick",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Stop-motion movie studio for your phone",
   "license": "MIT",
@@ -11,7 +11,8 @@
     "@capacitor/android": "^7.0.0",
     "@capacitor/core": "^7.0.0",
     "@capacitor/filesystem": "^7.0.0",
-    "@capacitor/share": "^7.0.0"
+    "@capacitor/share": "^7.0.0",
+    "@capacitor-community/speech-recognition": "^7.0.1"
   },
   "devDependencies": {
     "@capacitor/assets": "^3.0.5",

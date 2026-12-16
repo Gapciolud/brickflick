@@ -16,6 +16,9 @@ No install, no account, no ads. Open it in your phone's browser, add it to your 
 | **Title cards** | Brick-studded title and credit cards in four colours. |
 | **Soundtrack** | Add any audio file — it plays in preview and is mixed into the export. |
 | **HD export** | 1280×720 MP4 (Safari) or WebM (Chrome/Android), then save or share straight to your gallery. |
+| **Say “stop” shutter** | Turn on *Say STOP* and just say “stop” to take a frame — hands off the phone, no shake. |
+| **Sound effects** | 14 built-in sounds (explosions, crash, squeaks, tiny scream, laser, boing, footsteps…) attached to any frame. |
+| **Record your voice** | Record dialogue or your own effects (up to 30 s) straight onto a frame, or add any audio file. |
 | **Remote shutter** | Space / Enter / volume-up keys trigger the shutter — works with most Bluetooth selfie remotes. |
 | **Offline + private** | Installable PWA. Every frame stays on your device (IndexedDB). |
 | **Any frame rate** | 5, 8, 10, 12, 15 or 24 fps. |
